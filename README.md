@@ -17,6 +17,7 @@ https://raw.githubusercontent.com/jwoo1997/DuoyomiExtensions/main/index.json
 ## Included Extensions
 
 - **MangaDex (`mangadex` v1.0.0)** — Official public MangaDex REST API (`https://api.mangadex.org`) with popular/latest/search feeds, localized metadata, chapter-number deduplication (preferring in-app readable releases over external links), and live **Data Saver** support.
+- **MANGA Plus (`mangaplus` v1.0.0)** — Official Shueisha MANGA Plus binary Protobuf API (`https://jumpg-webapi.tokyo-cdn.com/api`) with `SESSION-TOKEN` headers, `Plus-Vw-Token` page authorization, XOR image decryption, and live **Data Saver** quality selection.
 
 ## Repository Format
 

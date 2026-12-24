@@ -21,6 +21,25 @@
         "externalChapters"
       ],
       "rateLimitRPS": 4.0
+    },
+    {
+      "id": "mangaplus",
+      "name": "MANGA Plus",
+      "version": "1.0.0",
+      "languages": [
+        "en"
+      ],
+      "runtime": "javascript",
+      "scriptURL": "scripts/mangaplus.js",
+      "description": "Read official Shueisha manga from MANGA Plus using the binary Protobuf API with Plus-Vw-Token headers and XOR image decryption.",
+      "isNSFW": false,
+      "capabilities": [
+        "popular",
+        "latest",
+        "search",
+        "dataSaver"
+      ],
+      "rateLimitRPS": 1.0
     }
   ]
 }
