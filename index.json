@@ -1,0 +1,26 @@
+{
+  "name": "Duoyomi Extensions",
+  "description": "JavaScript extensions for Duoyomi.",
+  "extensions": [
+    {
+      "id": "mangadex",
+      "name": "MangaDex",
+      "version": "1.0.0",
+      "languages": [
+        "en"
+      ],
+      "runtime": "javascript",
+      "scriptURL": "scripts/mangadex.js",
+      "description": "Browse and read manga from the public MangaDex API with chapter deduplication and Data Saver support.",
+      "isNSFW": false,
+      "capabilities": [
+        "popular",
+        "latest",
+        "search",
+        "dataSaver",
+        "externalChapters"
+      ],
+      "rateLimitRPS": 4.0
+    }
+  ]
+}
