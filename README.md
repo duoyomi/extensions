@@ -1,6 +1,6 @@
 # Duoyomi Extensions
 
-Standalone JavaScript extension repository for [Duoyomi](https://github.com/jwoo1997/Duoyomi).
+Standalone JavaScript extension repository for [Duoyomi](https://github.com/duoyomi/Duoyomi).
 
 ## Add This Repository in Duoyomi
 
@@ -9,7 +9,7 @@ Standalone JavaScript extension repository for [Duoyomi](https://github.com/jwoo
 3. Enter:
 
 ```text
-https://raw.githubusercontent.com/jwoo1997/DuoyomiExtensions/main/index.json
+https://raw.githubusercontent.com/duoyomi/extensions/main/index.json
 ```
 
 4. Pull to refresh if needed, then tap **Install** next to **MangaDex**.
