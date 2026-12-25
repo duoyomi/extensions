@@ -9,9 +9,21 @@ const COOKIE_HEADER = "ageGatePass=true; locale=en; needGDPR=false";
 const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 const RANKINGS = ["trending", "popular", "originals", "canvas"];
 
-const EPISODE_NO_REGEX = /(?:(s(?:eason)?|saison|part|vol(?:ume)?)\s*\.?\s*(\d+).*?)?(.*?(mini|bonus|special).*?)?(e(?:p(?:isode)?)?|ch(?:apter)?)\s*\.?\s*(\d+(?:\.\d+)?)/i;
-const DOCUMENT_URL_REGEX = /documentURL:.*?'(.*?)'/;
-const MOTION_TOON_PATH_REGEX = /jpg:.*?'(.*?)\{/;
+const EPISODE_NO_REGEX = /(?:^|[^\w])(?:(s(?:eason)?|saison|part|vol(?:ume)?)\s*\.?\s*(\d+).*?)?(.*?\b(mini|bonus|special)\b.*?)?\b(e(?:p(?:isode)?)?|ch(?:apter)?)\s*\.?\s*(\d+(?:\.\d+)?)\b/i;
+const DOCUMENT_URL_REGEX = /documentURL\s*:\s*[^'"\n]*['"]([^'"]+)['"]/;
+const MOTION_TOON_PATH_REGEX = /jpg\s*:\s*[^'"\n]*['"]([^'"]+)\{/;
+const ALLOWED_WEBTOON_HOST_REGEX = /^(?:www\.|m\.)?webtoons\.com$/i;
+const ALLOWED_MOTION_CDN_HOST_REGEX = /(?:^|\.)(?:pstatic\.net|webtoons\.com)$/i;
+const VALID_DAYS = {
+    monday: true,
+    tuesday: true,
+    wednesday: true,
+    thursday: true,
+    friday: true,
+    saturday: true,
+    sunday: true,
+    complete: true
+};
 
 const FALLBACK_GENRES = [
     { name: "Action", originals: "genres/action", canvas: "canvas/list?genreTab=ACTION" },
@@ -62,6 +74,27 @@ function toRelativePath(rawURL) {
     return absolute.replace(/^https?:\/\/[^/]+/i, "") || "/";
 }
 
+function safeDecodeURIComponent(raw) {
+    try {
+        return decodeURIComponent(String(raw || ""));
+    } catch (_) {
+        return String(raw || "");
+    }
+}
+
+function extractHost(url) {
+    const match = /^https:\/\/([^/:?#]+)/i.exec(String(url || ""));
+    return match ? match[1].toLowerCase() : "";
+}
+
+function assertAllowedHTTPSURL(url, hostRegex, label) {
+    const hostName = extractHost(url);
+    if (!hostName || !hostRegex.test(hostName)) {
+        throw new Error("Disallowed Webtoons " + label + " URL: " + url);
+    }
+    return url;
+}
+
 function extractQueryParam(rawURL, key) {
     const qIdx = String(rawURL || "").indexOf("?");
     if (qIdx === -1) return null;
@@ -70,9 +103,9 @@ function extractQueryParam(rawURL, key) {
     for (let i = 0; i < parts.length; i++) {
         const eq = parts[i].indexOf("=");
         if (eq === -1) continue;
-        const k = decodeURIComponent(parts[i].slice(0, eq).replace(/\+/g, " "));
+        const k = safeDecodeURIComponent(parts[i].slice(0, eq).replace(/\+/g, " "));
         if (k === key) {
-            return decodeURIComponent(parts[i].slice(eq + 1).replace(/\+/g, " "));
+            return safeDecodeURIComponent(parts[i].slice(eq + 1).replace(/\+/g, " "));
         }
     }
     return null;
@@ -95,7 +128,7 @@ function setQueryParam(url, key, value) {
             const eq = parts[i].indexOf("=");
             const k = eq === -1 ? parts[i] : parts[i].slice(0, eq);
             const v = eq === -1 ? "" : parts[i].slice(eq + 1);
-            if (decodeURIComponent(k.replace(/\+/g, " ")) === key) {
+            if (safeDecodeURIComponent(k.replace(/\+/g, " ")) === key) {
                 if (value !== null && value !== undefined) {
                     pairs.push(encodeURIComponent(key) + "=" + encodeURIComponent(String(value)));
                 }
@@ -190,12 +223,27 @@ function parseMangaCards(html, selector) {
     return items;
 }
 
+function genreKeyForEntry(g) {
+    if (g.key) return String(g.key).toLowerCase();
+    if (g.originals) {
+        const origSlug = String(g.originals).replace(/^genres\//i, "").split(/[?#]/)[0];
+        if (origSlug) return origSlug.toLowerCase();
+    }
+    if (g.canvas) {
+        const tab = extractQueryParam(g.canvas, "genreTab");
+        if (tab) return tab.toLowerCase();
+    }
+    return String(g.name || "").toLowerCase().replace(/[^a-z0-9]+/g, "_");
+}
+
 function buildGenreMap(list) {
     const map = Object.create(null);
     for (let i = 0; i < list.length; i++) {
         const g = list[i];
-        const key = g.name.toLowerCase().replace(/[^a-z0-9]+/g, "_");
-        map[key] = g;
+        const key = genreKeyForEntry(g);
+        if (key) {
+            map[key] = g;
+        }
     }
     return map;
 }
@@ -213,11 +261,20 @@ function formatNumber(n) {
 
 function unescapeBasicEntities(text) {
     return String(text || "")
-        .replace(/&amp;/g, "&")
+        .replace(/&#x([0-9a-f]+);/gi, function(_, hex) {
+            const code = parseInt(hex, 16);
+            return (isFinite(code) && code > 0 && code <= 0x10FFFF) ? String.fromCodePoint(code) : _;
+        })
+        .replace(/&#(\d+);/g, function(_, dec) {
+            const code = parseInt(dec, 10);
+            return (isFinite(code) && code > 0 && code <= 0x10FFFF) ? String.fromCodePoint(code) : _;
+        })
         .replace(/&lt;/g, "<")
         .replace(/&gt;/g, ">")
         .replace(/&quot;/g, '"')
-        .replace(/&#39;|&apos;/g, "'");
+        .replace(/&apos;/g, "'")
+        .replace(/&nbsp;/g, " ")
+        .replace(/&amp;/g, "&");
 }
 
 function normalizeViewerURL(rawId) {
@@ -225,7 +282,7 @@ function normalizeViewerURL(rawId) {
     if (!resolved) {
         throw new Error("Invalid Webtoons episode URL: " + rawId);
     }
-    return resolved;
+    return assertAllowedHTTPSURL(resolved, ALLOWED_WEBTOON_HOST_REGEX, "episode");
 }
 
 function normalizeMangaURL(rawId) {
@@ -233,7 +290,7 @@ function normalizeMangaURL(rawId) {
     if (!resolved) {
         throw new Error("Invalid Webtoons series URL: " + rawId);
     }
-    return resolved;
+    return assertAllowedHTTPSURL(resolved, ALLOWED_WEBTOON_HOST_REGEX, "series");
 }
 
 async function browseByPath(path, sortOrder, page) {
@@ -263,6 +320,8 @@ async function fetchMotionToonPages(html) {
     const docURL = resolveURL(docMatch[1], BASE_URL);
     const motionPath = resolveURL(pathMatch[1], BASE_URL);
     if (!docURL || !motionPath) return [];
+    assertAllowedHTTPSURL(docURL, ALLOWED_MOTION_CDN_HOST_REGEX, "motiontoon doc");
+    assertAllowedHTTPSURL(motionPath, ALLOWED_MOTION_CDN_HOST_REGEX, "motiontoon asset");
 
     const res = await host.httpRequest({
         url: docURL,
@@ -456,8 +515,8 @@ var source = {
             const genreMap = getEffectiveGenreMap();
             const genre = genreKey ? genreMap[genreKey] : null;
             let path = "";
-            if (day) {
-                path = "originals/" + day;
+            if (day && VALID_DAYS[day.toLowerCase()]) {
+                path = "originals/" + day.toLowerCase();
             } else if (genre) {
                 path = (type === "canvas" ? genre.canvas : null) || genre.originals || genre.canvas;
             } else if (type === "canvas") {
@@ -475,12 +534,14 @@ var source = {
             searchURL += "/" + type;
         }
         const pairs = [["keyword", trimmedQuery]];
-        if (pageNum > 1 && type) {
+        if (pageNum > 1 && (type === "originals" || type === "canvas")) {
             pairs.push(["page", pageNum]);
         }
         const res = await fetchHTML(searchURL + "?" + buildQuery(pairs));
         const items = parseMangaCards(res.body, ".webtoon_list li a");
-        const hasNext = host.select(res.body, "a.pagination[aria-current=true] + a").length > 0;
+        // Webtoons only paginates typed searches (/en/search/originals and /en/search/canvas).
+        const hasNext = (type === "originals" || type === "canvas") &&
+            host.select(res.body, "a.pagination[aria-current=true] + a").length > 0;
         return {
             items: items,
             hasNextPage: hasNext,
@@ -500,7 +561,10 @@ var source = {
         }
 
         const authors = [];
-        const authorNodes = host.select(html, ".detail_header .info .author_area .author, .detail_header .info .author_area");
+        let authorNodes = host.select(html, ".detail_header .info .author_area .author");
+        if (authorNodes.length === 0) {
+            authorNodes = host.select(html, ".detail_header .info .author_area");
+        }
         for (let i = 0; i < authorNodes.length; i++) {
             const rawText = String(authorNodes[i].text || "").replace(/\bauthor info\b/gi, "").trim();
             if (rawText && authors.indexOf(rawText) === -1) {

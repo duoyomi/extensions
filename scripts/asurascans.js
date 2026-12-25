@@ -5,7 +5,7 @@ const BASE_URL = "https://asurascans.com";
 const API_URL = "https://api.asurascans.com/api";
 const USER_AGENT = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
 const PER_PAGE_LIMIT = 20;
-const RANDOM_SUFFIX_REGEX = /-[a-z0-9]{8}$/i;
+const RANDOM_SUFFIX_REGEX = /-(?=[0-9a-f]*\d)[0-9a-f]{8}$/i;
 const OLD_MANGA_SLUG_REGEX = /^(\d+)-(.+)$/;
 
 const FALLBACK_GENRES = [
@@ -54,10 +54,22 @@ function stripRandomSuffix(slug) {
     return String(slug || "").replace(RANDOM_SUFFIX_REGEX, "");
 }
 
+function safeDecodeComponent(raw) {
+    try {
+        return decodeURIComponent(String(raw || ""));
+    } catch (_) {
+        return String(raw || "");
+    }
+}
+
 function isSafeSegment(segment) {
     const value = String(segment || "").trim();
     if (!value || value === "." || value === "..") return false;
-    return !/[/\\?#\s]/.test(value);
+    if (/[/\\?#\s]/.test(value)) return false;
+    if (/%(?:2e|2f|5c)/i.test(value)) return false;
+    const decoded = safeDecodeComponent(value);
+    if (!decoded || decoded === "." || decoded === ".." || /[/\\?#\s]/.test(decoded)) return false;
+    return true;
 }
 
 function extractSeriesSlug(raw) {
@@ -82,10 +94,12 @@ function extractSeriesSlug(raw) {
         const m = OLD_MANGA_SLUG_REGEX.exec(rawManga);
         slug = m ? m[2] : rawManga;
     } else {
-        slug = value.replace(/^\/+/, "").split("/")[0];
+        const rawSlug = value.replace(/^\/+/, "").split("/")[0];
+        const m = OLD_MANGA_SLUG_REGEX.exec(rawSlug);
+        slug = m ? m[2] : rawSlug;
     }
 
-    slug = slug.trim();
+    slug = safeDecodeComponent(slug).trim();
     return isSafeSegment(slug) ? slug : "";
 }
 
@@ -95,7 +109,7 @@ function extractPublicSlugFromPath(raw) {
     const marker = "/comics/";
     const idx = cleaned.toLowerCase().indexOf(marker);
     if (idx === -1) return "";
-    const seg = cleaned.slice(idx + marker.length).split("/")[0].trim();
+    const seg = safeDecodeComponent(cleaned.slice(idx + marker.length).split("/")[0]).trim();
     return isSafeSegment(seg) ? seg : "";
 }
 
@@ -144,10 +158,20 @@ function mapStatus(raw) {
 
 function unwrapAstro(value) {
     if (Array.isArray(value)) {
-        if (value.length === 0) return null;
-        if (value.length === 1 && typeof value[0] === "number") return null;
-        if (value.length === 2 && typeof value[0] === "number") {
-            return unwrapAstro(value[1]);
+        if (value.length === 0) return [];
+        if (value.length === 1 && value[0] === 0) return null;
+        if (value.length === 2) {
+            const tag = value[0];
+            if (tag === 0) {
+                return unwrapAstro(value[1]);
+            }
+            if (tag === 1 && Array.isArray(value[1])) {
+                const mapped = [];
+                for (let i = 0; i < value[1].length; i++) {
+                    mapped.push(unwrapAstro(value[1][i]));
+                }
+                return mapped;
+            }
         }
         const out = [];
         for (let i = 0; i < value.length; i++) {
@@ -570,8 +594,12 @@ var source = {
             if (!ch || ch.number === undefined || ch.number === null) continue;
 
             const num = Number(ch.number);
+            if (!isFinite(num)) continue;
             const numStr = formatChapterNumber(num);
-            const chSeriesSlug = ch.series_slug ? String(ch.series_slug).trim() : seriesSlug;
+            if (!isSafeSegment(numStr)) continue;
+            const rawChSeriesSlug = ch.series_slug ? String(ch.series_slug).trim() : seriesSlug;
+            const chSeriesSlug = isSafeSegment(rawChSeriesSlug) ? rawChSeriesSlug : seriesSlug;
+            if (!isSafeSegment(chSeriesSlug)) continue;
             const titleText = ch.title ? String(ch.title).trim() : "";
             const fullTitle = titleText ? ("Chapter " + numStr + " - " + titleText) : ("Chapter " + numStr);
 
@@ -586,7 +614,7 @@ var source = {
             const entry = {
                 id: chSeriesSlug + "/chapter/" + numStr,
                 title: fullTitle,
-                chapterNumber: isFinite(num) ? num : undefined,
+                chapterNumber: num,
                 scanlator: "Asura Scans",
                 language: "en",
                 pageCount: typeof ch.page_count === "number" ? ch.page_count : undefined,

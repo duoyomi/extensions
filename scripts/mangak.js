@@ -6,8 +6,9 @@ const API_URL = "https://api.mangak.io";
 const USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const DEFAULT_PAGE_LIMIT = 24;
 const QUERY_LENGTH_LIMIT = 50;
-const CHAPTER_NUM_REGEX = /(?:ch(?:apter)?|ep(?:isode)?)\s*\.?\s*(\d+(?:\.\d+)?)/i;
+const CHAPTER_NUM_REGEX = /\b(?:ch(?:apter)?|ep(?:isode)?)\s*\.?\s*(\d+(?:\.\d+)?)\b/i;
 const NEXT_DATA_REGEX = /<script[^>]*id=["']__NEXT_DATA__["'][^>]*>([\s\S]*?)<\/script>/i;
+const API_ID_REGEX = /^[A-Za-z0-9]{6,16}$/;
 
 const slugToApiId = Object.create(null);
 
@@ -33,10 +34,22 @@ function resolveURL(raw) {
     return BASE_URL + "/" + trimmed;
 }
 
+function safeDecodeComponent(raw) {
+    try {
+        return decodeURIComponent(String(raw || ""));
+    } catch (_) {
+        return String(raw || "");
+    }
+}
+
 function isSafeSegment(segment) {
     const value = String(segment || "").trim();
     if (!value || value === "." || value === "..") return false;
-    return !/[/\\?#\s]/.test(value);
+    if (/[/\\?#\s]/.test(value)) return false;
+    if (/%(?:2e|2f|5c)/i.test(value)) return false;
+    const decoded = safeDecodeComponent(value);
+    if (!decoded || decoded === "." || decoded === ".." || /[/\\?#\s]/.test(decoded)) return false;
+    return true;
 }
 
 function toFilterSlug(raw) {
@@ -65,7 +78,7 @@ function normalizeTitleRef(rawId) {
         if (dash > 0 && dash < combined.length - 1) {
             const apiId = combined.slice(0, dash);
             const slug = combined.slice(dash + 1);
-            if (isSafeSegment(slug)) {
+            if (API_ID_REGEX.test(apiId) && isSafeSegment(slug)) {
                 slugToApiId[slug] = apiId;
                 return { slug: slug, apiId: apiId };
             }
@@ -558,11 +571,18 @@ var source = {
 
         let rawImages = [];
         if (Array.isArray(initialChapter.images) && initialChapter.images.length > 0) {
-            rawImages = initialChapter.images;
+            for (let i = 0; i < initialChapter.images.length; i++) {
+                const entry = initialChapter.images[i];
+                if (typeof entry === "string") {
+                    rawImages.push(entry);
+                } else if (entry && typeof entry === "object" && typeof entry.url === "string") {
+                    rawImages.push(entry.url);
+                }
+            }
         } else if (Array.isArray(initialChapter.pages) && initialChapter.pages.length > 0) {
             for (let i = 0; i < initialChapter.pages.length; i++) {
                 const p = initialChapter.pages[i];
-                if (p && p.url) rawImages.push(p.url);
+                if (p && typeof p.url === "string") rawImages.push(p.url);
             }
         }
 
