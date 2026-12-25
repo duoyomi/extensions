@@ -40,6 +40,25 @@
         "dataSaver"
       ],
       "rateLimitRPS": 1.0
+    },
+    {
+      "id": "weebcentral",
+      "name": "Weeb Central",
+      "version": "1.0.0",
+      "languages": [
+        "en"
+      ],
+      "runtime": "javascript",
+      "scriptURL": "scripts/weebcentral.js",
+      "description": "Browse and read manga, manhwa, and manhua from Weeb Central with Official/Unknown badges and full filter support.",
+      "isNSFW": false,
+      "capabilities": [
+        "popular",
+        "latest",
+        "search",
+        "filters"
+      ],
+      "rateLimitRPS": 0.5
     }
   ]
 }
