@@ -119,6 +119,133 @@
           "weebcentral.com"
         ]
       }
+    },
+    {
+      "id": "asurascans",
+      "name": "Asura Scans",
+      "version": "1.0.0",
+      "languages": [
+        "en"
+      ],
+      "runtime": "javascript",
+      "scriptURL": "scripts/asurascans.js",
+      "baseURL": "https://asurascans.com",
+      "description": "Browse and read manhwa, manhua, and manga from Asura Scans with API search, Astro detail/chapter extraction, and tile unscrambling.",
+      "isNSFW": false,
+      "capabilities": [
+        "popular",
+        "latest",
+        "search",
+        "filters"
+      ],
+      "rateLimitRPS": 1.0,
+      "imageHeaders": {
+        "Referer": "https://asurascans.com/"
+      },
+      "backup": {
+        "sourceIds": [
+          "6247824327199706550"
+        ],
+        "sourceNames": [
+          "Asura Scans",
+          "AsuraComics",
+          "Asura Comic"
+        ],
+        "mangaURLTemplate": "/series/{id}",
+        "chapterURLTemplate": "/series/{id}",
+        "mangaURLMarkers": [
+          "/series/",
+          "/comics/",
+          "/manga/"
+        ],
+        "chapterURLMarkers": [],
+        "hosts": [
+          "asurascans.com",
+          "asuracomic.net"
+        ]
+      }
+    },
+    {
+      "id": "webtoons",
+      "name": "Webtoons.com",
+      "version": "1.0.0",
+      "languages": [
+        "en"
+      ],
+      "runtime": "javascript",
+      "scriptURL": "scripts/webtoons.js",
+      "baseURL": "https://www.webtoons.com",
+      "description": "Read official Originals and Canvas webtoons from Webtoons.com with Data Saver quality switching and full episode numbering.",
+      "isNSFW": false,
+      "capabilities": [
+        "popular",
+        "latest",
+        "search",
+        "filters",
+        "dataSaver"
+      ],
+      "rateLimitRPS": 1.5,
+      "imageHeaders": {
+        "Referer": "https://www.webtoons.com/"
+      },
+      "backup": {
+        "sourceIds": [
+          "2522335540328470744"
+        ],
+        "sourceNames": [
+          "Webtoons.com",
+          "Webtoons"
+        ],
+        "mangaURLTemplate": "{id}",
+        "chapterURLTemplate": "{id}",
+        "mangaURLMarkers": [],
+        "chapterURLMarkers": [],
+        "hosts": [
+          "www.webtoons.com",
+          "webtoons.com",
+          "m.webtoons.com"
+        ]
+      }
+    },
+    {
+      "id": "mangak",
+      "name": "MangaK",
+      "version": "1.0.0",
+      "languages": [
+        "en"
+      ],
+      "runtime": "javascript",
+      "scriptURL": "scripts/mangak.js",
+      "baseURL": "https://mangak.io",
+      "description": "Browse and read manga, manhwa, and manhua from MangaK (formerly MangaBuddy) with tri-state genre filtering and Next.js chapter extraction.",
+      "isNSFW": false,
+      "capabilities": [
+        "popular",
+        "latest",
+        "search",
+        "filters"
+      ],
+      "rateLimitRPS": 2.0,
+      "imageHeaders": {
+        "Referer": "https://mangak.io/"
+      },
+      "backup": {
+        "sourceIds": [
+          "5020395055978987501"
+        ],
+        "sourceNames": [
+          "MangaK",
+          "MangaBuddy"
+        ],
+        "mangaURLTemplate": "/{id}",
+        "chapterURLTemplate": "/{id}",
+        "mangaURLMarkers": [],
+        "chapterURLMarkers": [],
+        "hosts": [
+          "mangak.io",
+          "mangabuddy.com"
+        ]
+      }
     }
   ]
 }
