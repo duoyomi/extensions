@@ -5,7 +5,7 @@ const BASE_URL = "https://weebcentral.com";
 const USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const FETCH_LIMIT = 32;
 const EXCLUDED_SEARCH_CHARS = /[!#:(),-]/g;
-const SEASON_REGEX = /(?:^|[^'a-z0-9])(?:season|s)\s*\d+/i;
+const SEASON_REGEX = /(?:^|[^'\u2019a-z0-9])(?:season|s)\s*\d+/i;
 
 function buildQuery(pairs) {
     const parts = [];
@@ -45,6 +45,7 @@ function resolveURL(raw) {
     if (!trimmed) return undefined;
     if (/^https?:\/\//i.test(trimmed)) return trimmed;
     if (trimmed.indexOf("//") === 0) return "https:" + trimmed;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) return undefined;
     if (trimmed.charAt(0) === "/") return BASE_URL + trimmed;
     return BASE_URL + "/" + trimmed;
 }
@@ -64,7 +65,9 @@ function extractPathId(raw, marker) {
     }
 
     const segment = value.split(/[/?#]/)[0];
-    return segment ? segment.trim() : "";
+    const cleaned = segment ? segment.trim() : "";
+    if (!cleaned || cleaned === "." || cleaned === "..") return "";
+    return cleaned;
 }
 
 function extractSeriesId(raw) {
