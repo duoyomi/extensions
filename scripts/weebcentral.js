@@ -5,7 +5,7 @@ const BASE_URL = "https://weebcentral.com";
 const USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const FETCH_LIMIT = 32;
 const EXCLUDED_SEARCH_CHARS = /[!#:(),-]/g;
-const SEASON_REGEX = /\b(Season|S)\s*\d+/i;
+const SEASON_REGEX = /(?:^|[^'a-z0-9])(?:season|s)\s*\d+/i;
 
 function buildQuery(pairs) {
     const parts = [];
@@ -59,6 +59,8 @@ function extractPathId(raw, marker) {
     const markerIndex = lowerValue.indexOf(lowerMarker);
     if (markerIndex !== -1) {
         value = value.slice(markerIndex + marker.length);
+    } else if (/[/:?#\s]/.test(value)) {
+        return "";
     }
 
     const segment = value.split(/[/?#]/)[0];
@@ -73,21 +75,27 @@ function extractChapterId(raw) {
     return extractPathId(raw, "/chapters/");
 }
 
+function normalizeCoverURL(raw) {
+    if (!raw) return undefined;
+    let normalized = String(raw).trim();
+    if (!normalized) return undefined;
+    if (normalized.indexOf("/cover/small/") !== -1) {
+        normalized = normalized.replace("/cover/small/", "/cover/normal/");
+    } else if (normalized.indexOf("/small/") !== -1) {
+        normalized = normalized.replace("/small/", "/normal/");
+    }
+    return resolveURL(normalized);
+}
+
 function extractCoverURL(html) {
     const sources = host.select(html, "source");
     for (let i = 0; i < sources.length; i++) {
         const attrs = sources[i].attrs || {};
         const srcset = attrs.srcset ? String(attrs.srcset).trim() : "";
         if (!srcset) continue;
-        const firstToken = srcset.split(/[\s,]+/)[0];
+        const firstToken = srcset.split(/\s+/)[0].replace(/,+$/, "");
         if (!firstToken) continue;
-        let normalized = firstToken;
-        if (normalized.indexOf("/cover/small/") !== -1) {
-            normalized = normalized.replace("/cover/small/", "/cover/normal/");
-        } else if (normalized.indexOf("/small/") !== -1) {
-            normalized = normalized.replace("/small/", "/normal/");
-        }
-        const resolved = resolveURL(normalized);
+        const resolved = normalizeCoverURL(firstToken);
         if (resolved) return resolved;
     }
 
@@ -96,7 +104,7 @@ function extractCoverURL(html) {
         const attrs = images[i].attrs || {};
         const src = attrs.src ? String(attrs.src).trim() : "";
         if (!src) continue;
-        const resolved = resolveURL(src);
+        const resolved = normalizeCoverURL(src);
         if (resolved) return resolved;
     }
 
@@ -122,7 +130,7 @@ function mapStatus(raw) {
 
 function parseVolumeNumber(title) {
     if (!title) return undefined;
-    const match = String(title).match(/(?:vol\.?|volume)\s*(\d+(?:\.\d+)?)/i);
+    const match = String(title).match(/\b(?:vol\.?|volume)\s*(\d+(?:\.\d+)?)/i);
     if (!match) return undefined;
     const num = Number(match[1]);
     return Number.isFinite(num) ? num : undefined;
@@ -131,12 +139,12 @@ function parseVolumeNumber(title) {
 function parseChapterNumber(title) {
     if (!title) return undefined;
     const text = String(title);
-    const direct = text.match(/(?:chapter|ch\.?|episode|ep\.?|part|pt\.?|#)\s*(\d+(?:\.\d+)?)/i);
+    const direct = text.match(/(?:\b(?:chapter|ch\.?|episode|ep\.?|part|pt\.?)|#)\s*(\d+(?:\.\d+)?)/i);
     if (direct) {
         const directNum = Number(direct[1]);
         if (Number.isFinite(directNum)) return directNum;
     }
-    const withoutVolume = text.replace(/(?:vol\.?|volume|v\.?)\s*\d+(?:\.\d+)?/gi, " ");
+    const withoutVolume = text.replace(/\b(?:vol\.?|volume|v\.?)\s*\d+(?:\.\d+)?/gi, " ");
     const fallback = withoutVolume.match(/\b(\d+(?:\.\d+)?)\b/);
     if (fallback) {
         const fallbackNum = Number(fallback[1]);
@@ -517,6 +525,7 @@ var source = {
         for (let i = 0; i < anchors.length; i++) {
             const anchor = anchors[i];
             const href = anchor.attrs && anchor.attrs.href ? String(anchor.attrs.href) : "";
+            if (href.toLowerCase().indexOf("/chapters/") === -1) continue;
             const chapterId = extractChapterId(href);
             if (!chapterId || seenIds[chapterId]) continue;
             seenIds[chapterId] = true;

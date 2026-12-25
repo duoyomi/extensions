@@ -5,7 +5,7 @@
     {
       "id": "mangadex",
       "name": "MangaDex",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "languages": [
         "en"
       ],
@@ -20,12 +20,32 @@
         "dataSaver",
         "externalChapters"
       ],
-      "rateLimitRPS": 4.0
+      "rateLimitRPS": 4.0,
+      "backup": {
+        "sourceIds": [
+          "2499283573021220255"
+        ],
+        "sourceNames": [
+          "MangaDex"
+        ],
+        "mangaURLTemplate": "/manga/{id}",
+        "chapterURLTemplate": "/chapter/{id}",
+        "mangaURLMarkers": [
+          "/manga/",
+          "/title/"
+        ],
+        "chapterURLMarkers": [
+          "/chapter/"
+        ],
+        "hosts": [
+          "mangadex.org"
+        ]
+      }
     },
     {
       "id": "mangaplus",
       "name": "MANGA Plus",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "languages": [
         "en"
       ],
@@ -39,7 +59,28 @@
         "search",
         "dataSaver"
       ],
-      "rateLimitRPS": 1.0
+      "rateLimitRPS": 1.0,
+      "backup": {
+        "sourceIds": [
+          "8089983249022670001",
+          "1998944621602463790"
+        ],
+        "sourceNames": [
+          "MANGA Plus",
+          "MANGA Plus by SHUEISHA"
+        ],
+        "mangaURLTemplate": "#/titles/{id}",
+        "chapterURLTemplate": "#/viewer/{id}",
+        "mangaURLMarkers": [
+          "/titles/"
+        ],
+        "chapterURLMarkers": [
+          "/viewer/"
+        ],
+        "hosts": [
+          "mangaplus.shueisha.co.jp"
+        ]
+      }
     },
     {
       "id": "weebcentral",
@@ -58,7 +99,26 @@
         "search",
         "filters"
       ],
-      "rateLimitRPS": 0.5
+      "rateLimitRPS": 0.5,
+      "backup": {
+        "sourceIds": [
+          "2131019126180322627"
+        ],
+        "sourceNames": [
+          "Weeb Central"
+        ],
+        "mangaURLTemplate": "/series/{id}",
+        "chapterURLTemplate": "/chapters/{id}",
+        "mangaURLMarkers": [
+          "/series/"
+        ],
+        "chapterURLMarkers": [
+          "/chapters/"
+        ],
+        "hosts": [
+          "weebcentral.com"
+        ]
+      }
     }
   ]
 }
