@@ -734,6 +734,55 @@ var source = {
         }
 
         return pages;
+    },
+
+    resolveURL: function(url) {
+        const raw = String(url || "").trim();
+        if (!raw) return null;
+        const hostMatch = /^https?:\/\/([^/:?#]+)/i.exec(raw);
+        const hostName = hostMatch ? hostMatch[1].toLowerCase() : "";
+        if (!hostName || !ALLOWED_WEBTOON_HOST_REGEX.test(hostName)) {
+            return null;
+        }
+
+        const titleNo = extractQueryParam(raw, "title_no") || extractQueryParam(raw, "titleNo");
+        if (!titleNo || !/^\d+$/.test(titleNo)) {
+            return null;
+        }
+
+        const pathOnly = raw.split("#")[0].split("?")[0].replace(/^https?:\/\/[^/]+/i, "");
+        const segments = pathOnly.split("/").filter(Boolean);
+        if (segments.length < 3) return null;
+        for (let i = 0; i < segments.length; i++) {
+            const seg = segments[i];
+            if (!seg || seg === "." || seg === "..") return null;
+            if (/[/\\?#\s]/.test(seg) || /%(?:2e|2f|5c)/i.test(seg)) return null;
+            const decoded = safeDecodeURIComponent(seg);
+            if (!decoded || decoded === "." || decoded === ".." || /[/\\?#\s]/.test(decoded)) return null;
+        }
+
+        const last = segments[segments.length - 1].toLowerCase();
+        if (last === "list") {
+            return {
+                seriesId: "/" + segments.join("/") + "?title_no=" + encodeURIComponent(titleNo)
+            };
+        }
+
+        if (last === "viewer" && segments.length >= 4) {
+            const seriesSegments = segments.slice(0, segments.length - 2);
+            seriesSegments.push("list");
+            const seriesId = "/" + seriesSegments.join("/") + "?title_no=" + encodeURIComponent(titleNo);
+            const episodeNo = extractQueryParam(raw, "episode_no") || extractQueryParam(raw, "episodeNo");
+            if (episodeNo && /^\d+$/.test(episodeNo)) {
+                return {
+                    seriesId: seriesId,
+                    chapterId: "/" + segments.join("/") + "?title_no=" + encodeURIComponent(titleNo) + "&episode_no=" + encodeURIComponent(episodeNo)
+                };
+            }
+            return { seriesId: seriesId };
+        }
+
+        return null;
     }
 };
 

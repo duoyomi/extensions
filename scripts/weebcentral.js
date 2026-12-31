@@ -67,6 +67,13 @@ function extractPathId(raw, marker) {
     const segment = value.split(/[/?#]/)[0];
     const cleaned = segment ? segment.trim() : "";
     if (!cleaned || cleaned === "." || cleaned === "..") return "";
+    if (/[/\\?#\s]/.test(cleaned) || /%(?:2e|2f|5c)/i.test(cleaned)) return "";
+    try {
+        const decoded = decodeURIComponent(cleaned);
+        if (!decoded || decoded === "." || decoded === ".." || /[/\\?#\s]/.test(decoded)) return "";
+    } catch (_) {
+        // Keep raw if malformed percent-encoding fails decoding
+    }
     return cleaned;
 }
 
@@ -621,5 +628,60 @@ var source = {
                 }
             };
         });
+    },
+
+    resolveURL: async function(url) {
+        const trimmed = String(url || "").trim().split(/[?#]/)[0];
+        if (!trimmed) return null;
+        const hostMatch = /^https?:\/\/([^/:?#]+)/i.exec(trimmed);
+        let path;
+        if (hostMatch) {
+            if (!/^(?:www\.)?weebcentral\.com$/i.test(hostMatch[1].toLowerCase())) {
+                return null;
+            }
+            path = trimmed.replace(/^https?:\/\/[^/]+/i, "") || "/";
+        } else if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) {
+            return null;
+        } else {
+            path = trimmed.charAt(0) === "/" ? trimmed : "/" + trimmed;
+        }
+
+        if (/^\/series\/[^/]+(?:\/|$)/i.test(path)) {
+            const seriesId = extractSeriesId(path);
+            return seriesId ? { seriesId: seriesId } : null;
+        }
+
+        if (!/^\/chapters\/[^/]+(?:\/|$)/i.test(path)) {
+            return null;
+        }
+        const chapterId = extractChapterId(path);
+        if (!chapterId) return null;
+
+        const response = await host.httpRequest({
+            url: BASE_URL + "/chapters/" + encodeURIComponent(chapterId),
+            method: "GET",
+            headers: {
+                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                "User-Agent": USER_AGENT,
+                "Referer": BASE_URL + "/"
+            }
+        });
+        if (response.status === 404) {
+            return null;
+        }
+        if (response.status < 200 || response.status >= 300) {
+            throw new Error("Weeb Central HTTP " + response.status + " for chapter " + chapterId);
+        }
+
+        const html = typeof response.body === "string" ? response.body : "";
+        const anchors = host.select(html, "a[href*='/series/']");
+        for (let i = 0; i < anchors.length; i++) {
+            const href = anchors[i].attrs && anchors[i].attrs.href ? String(anchors[i].attrs.href) : "";
+            const seriesId = extractSeriesId(href);
+            if (seriesId) {
+                return { seriesId: seriesId, chapterId: chapterId };
+            }
+        }
+        return null;
     }
 };

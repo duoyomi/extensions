@@ -637,7 +637,7 @@ function decodeMangaPlusResponse(bytes) {
 
 // MARK: - API Client & Mapping
 
-async function fetchProto(pathAndQuery) {
+async function fetchProto(pathAndQuery, allowNotFound) {
     const url = API_URL + pathAndQuery;
     const response = await host.httpRequest({
         url: url,
@@ -651,6 +651,9 @@ async function fetchProto(pathAndQuery) {
         }
     });
 
+    if (allowNotFound && response.status === 404) {
+        return null;
+    }
     if (response.status < 200 || response.status >= 300) {
         throw new Error("MANGA Plus API HTTP " + response.status + " for " + pathAndQuery);
     }
@@ -664,6 +667,7 @@ async function fetchProto(pathAndQuery) {
     if (!parsed.success) {
         const popup = parsed.error ? parsed.error.englishPopup : null;
         if (popup && popup.subject === "Not Found") {
+            if (allowNotFound) return null;
             throw new Error("Content is no longer available on MANGA Plus.");
         }
         if (popup && popup.body) {
@@ -908,5 +912,61 @@ var source = {
             }
             return descriptor;
         });
+    },
+
+    resolveURL: async function(url) {
+        const raw = String(url || "").trim();
+        if (!raw) return null;
+
+        const hostMatch = /^https?:\/\/([^/:?#]+)/i.exec(raw);
+        if (hostMatch) {
+            if (!/^(?:www\.)?mangaplus\.shueisha\.co\.jp$/i.test(hostMatch[1].toLowerCase())) {
+                return null;
+            }
+        } else if (/^[a-z][a-z0-9+.-]*:/i.test(raw)) {
+            return null;
+        }
+
+        const hashIdx = raw.indexOf("#");
+        const candidates = [];
+        if (hashIdx !== -1) {
+            candidates.push(raw.slice(hashIdx + 1).split("?")[0]);
+        }
+        const withoutHash = hashIdx !== -1 ? raw.slice(0, hashIdx) : raw;
+        const pathOnly = withoutHash.split("?")[0].replace(/^https?:\/\/[^/]+/i, "");
+        if (pathOnly) {
+            candidates.push(pathOnly);
+        }
+
+        for (let i = 0; i < candidates.length; i++) {
+            const titleMatch = /^\/?titles\/(\d+)(?:\/|$)/i.exec(candidates[i]);
+            if (titleMatch) {
+                return { seriesId: titleMatch[1] };
+            }
+        }
+
+        let chapterId = "";
+        for (let i = 0; i < candidates.length; i++) {
+            const viewerMatch = /^\/?viewer\/(\d+)(?:\/|$)/i.exec(candidates[i]);
+            if (viewerMatch) {
+                chapterId = viewerMatch[1];
+                break;
+            }
+        }
+        if (!chapterId) {
+            return null;
+        }
+
+        const success = await fetchProto(
+            "/manga_viewer_v3?chapter_id=" + encodeURIComponent(chapterId) + "&split=no&img_quality=low&clang=" + LANG_NAME,
+            true
+        );
+        if (!success || !success.mangaViewer || !success.mangaViewer.titleId) {
+            return null;
+        }
+        return {
+            seriesId: String(success.mangaViewer.titleId),
+            chapterId: chapterId
+        };
     }
 };

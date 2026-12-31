@@ -684,6 +684,52 @@ var source = {
         }
 
         return pages;
+    },
+
+    resolveURL: function(url) {
+        const cleaned = String(url || "").trim().split(/[?#]/)[0];
+        if (!cleaned) return null;
+        const hostMatch = /^https?:\/\/([^/:?#]+)/i.exec(cleaned);
+        let path;
+        if (hostMatch) {
+            if (!/^(?:www\.)?(?:asurascans\.com|asuracomic\.net)$/i.test(hostMatch[1].toLowerCase())) {
+                return null;
+            }
+            path = cleaned.replace(/^https?:\/\/[^/]+/i, "") || "/";
+        } else if (/^[a-z][a-z0-9+.-]*:/i.test(cleaned)) {
+            return null;
+        } else {
+            path = cleaned.charAt(0) === "/" ? cleaned : "/" + cleaned;
+        }
+
+        const match = /^\/(series|comics|manga)\/([^/]+)(?:\/chapter\/([^/]+))?(?:\/|$)/i.exec(path);
+        if (!match) return null;
+
+        const section = match[1].toLowerCase();
+        const rawSeries = safeDecodeComponent(match[2]).trim();
+        if (!isSafeSegment(rawSeries)) return null;
+
+        let slug = rawSeries;
+        if (section === "manga") {
+            const oldMatch = OLD_MANGA_SLUG_REGEX.exec(rawSeries);
+            if (oldMatch) slug = oldMatch[2];
+        }
+        const baseSlug = stripRandomSuffix(slug) || slug;
+        if (!isSafeSegment(baseSlug)) return null;
+
+        if (match[3] !== undefined) {
+            const rawChapter = safeDecodeComponent(match[3]).trim();
+            if (!isSafeSegment(rawChapter)) return null;
+            const chapterNum = /^\d+(?:\.\d+)?$/.test(rawChapter)
+                ? formatChapterNumber(Number(rawChapter))
+                : rawChapter;
+            return {
+                seriesId: baseSlug,
+                chapterId: baseSlug + "/chapter/" + chapterNum
+            };
+        }
+
+        return { seriesId: baseSlug };
     }
 };
 
