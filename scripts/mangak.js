@@ -12,6 +12,47 @@ const API_ID_REGEX = /^[A-Za-z0-9]{6,16}$/;
 
 const slugToApiId = Object.create(null);
 
+const RESERVED_ROOT_SEGMENTS = Object.freeze({
+    "search": true,
+    "latest": true,
+    "popular": true,
+    "newest": true,
+    "genres": true,
+    "genre": true,
+    "tags": true,
+    "tag": true,
+    "authors": true,
+    "author": true,
+    "artists": true,
+    "artist": true,
+    "status": true,
+    "types": true,
+    "type": true,
+    "demographics": true,
+    "formats": true,
+    "az-list": true,
+    "home": true,
+    "login": true,
+    "register": true,
+    "signup": true,
+    "signin": true,
+    "account": true,
+    "profile": true,
+    "bookmarks": true,
+    "history": true,
+    "settings": true,
+    "about": true,
+    "contact": true,
+    "privacy": true,
+    "terms": true,
+    "dmca": true,
+    "api": true,
+    "cdn-cgi": true,
+    "rss": true,
+    "sitemap.xml": true,
+    "robots.txt": true
+});
+
 function buildQuery(pairs) {
     const parts = [];
     for (let i = 0; i < pairs.length; i++) {
@@ -603,6 +644,40 @@ var source = {
             });
         }
         return pages;
+    },
+
+    resolveURL: function(url) {
+        const cleaned = String(url || "").trim().split("#")[0].split("?")[0];
+        if (!cleaned) return null;
+        const path = /^https?:\/\//i.test(cleaned)
+            ? (cleaned.replace(/^https?:\/\/[^/]+/i, "") || "/")
+            : cleaned;
+        const segments = path.split("/").filter(Boolean);
+        if (segments.length === 0) return null;
+
+        if (segments[0].toLowerCase() === "titles" && segments.length >= 2) {
+            const ref = normalizeTitleRef("/" + segments.slice(0, 2).join("/"));
+            if (!ref.slug) return null;
+            if (segments.length >= 3 && isSafeSegment(segments[2])) {
+                return {
+                    seriesId: ref.slug,
+                    chapterId: ref.slug + "/" + segments[2]
+                };
+            }
+            return { seriesId: ref.slug };
+        }
+
+        const first = segments[0];
+        if (RESERVED_ROOT_SEGMENTS[first.toLowerCase()] || !isSafeSegment(first)) {
+            return null;
+        }
+        if (segments.length >= 2 && isSafeSegment(segments[1])) {
+            return {
+                seriesId: first,
+                chapterId: first + "/" + segments[1]
+            };
+        }
+        return { seriesId: first };
     }
 };
 

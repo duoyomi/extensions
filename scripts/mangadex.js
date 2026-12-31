@@ -8,6 +8,16 @@ const PAGE_LIMIT = 24;
 const CHAPTER_FEED_LIMIT = 100;
 const MAX_CHAPTER_PAGES = 5; // Up to 500 chapters per title
 const PREFERRED_LANGUAGE = "en";
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function extractURLPath(rawURL) {
+    const trimmed = String(rawURL || "").trim().split(/[?#]/)[0];
+    if (!trimmed) return "";
+    if (/^https?:\/\//i.test(trimmed)) {
+        return trimmed.replace(/^https?:\/\/[^/]+/i, "") || "/";
+    }
+    return trimmed.charAt(0) === "/" ? trimmed : "/" + trimmed;
+}
 
 function buildQuery(params) {
     const parts = [];
@@ -350,5 +360,54 @@ var source = {
                 }
             };
         });
+    },
+
+    resolveURL: async function(url) {
+        const path = extractURLPath(url);
+        const seriesMatch = /^\/(?:title|manga)\/([^/]+)(?:\/|$)/i.exec(path);
+        if (seriesMatch && UUID_REGEX.test(seriesMatch[1])) {
+            return { seriesId: seriesMatch[1].toLowerCase() };
+        }
+
+        const chapterMatch = /^\/chapter\/([^/]+)(?:\/|$)/i.exec(path);
+        if (!chapterMatch || !UUID_REGEX.test(chapterMatch[1])) {
+            return null;
+        }
+
+        const chapterId = chapterMatch[1].toLowerCase();
+        const response = await host.httpRequest({
+            url: API_BASE + "/chapter/" + encodeURIComponent(chapterId),
+            method: "GET",
+            headers: {
+                "Accept": "application/json",
+                "User-Agent": USER_AGENT
+            }
+        });
+
+        if (response.status === 404) {
+            return null;
+        }
+        if (response.status < 200 || response.status >= 300) {
+            throw new Error("MangaDex API HTTP " + response.status + " for /chapter/" + chapterId);
+        }
+
+        const parsed = host.parseJSON(response.body);
+        if (!parsed || typeof parsed !== "object") {
+            throw new Error("Invalid JSON response from MangaDex for /chapter/" + chapterId);
+        }
+        if (parsed.result && parsed.result !== "ok") {
+            throw new Error("MangaDex API returned result '" + parsed.result + "'");
+        }
+
+        const relationships = parsed.data && Array.isArray(parsed.data.relationships)
+            ? parsed.data.relationships
+            : [];
+        for (let i = 0; i < relationships.length; i++) {
+            const rel = relationships[i];
+            if (rel && rel.type === "manga" && rel.id) {
+                return { seriesId: String(rel.id), chapterId: chapterId };
+            }
+        }
+        return null;
     }
 };

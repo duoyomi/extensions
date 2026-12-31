@@ -684,6 +684,47 @@ var source = {
         }
 
         return pages;
+    },
+
+    resolveURL: function(url) {
+        const cleaned = String(url || "").trim().split(/[?#]/)[0];
+        if (!cleaned) return null;
+        const path = /^https?:\/\//i.test(cleaned)
+            ? (cleaned.replace(/^https?:\/\/[^/]+/i, "") || "/")
+            : (cleaned.charAt(0) === "/" ? cleaned : "/" + cleaned);
+
+        const match = /^\/(series|comics|manga)\/([^/]+)(?:\/chapter\/([^/]+))?(?:\/|$)/i.exec(path);
+        if (!match) return null;
+
+        const section = match[1].toLowerCase();
+        const rawSeries = safeDecodeComponent(match[2]).trim();
+        if (!isSafeSegment(rawSeries)) return null;
+
+        let slug = rawSeries;
+        if (section === "manga") {
+            const oldMatch = OLD_MANGA_SLUG_REGEX.exec(rawSeries);
+            if (oldMatch) slug = oldMatch[2];
+        }
+        const baseSlug = stripRandomSuffix(slug) || slug;
+        if (!isSafeSegment(baseSlug)) return null;
+
+        if (section === "comics") {
+            cachePublicSlug(baseSlug, rawSeries);
+        }
+
+        if (match[3] !== undefined) {
+            const rawChapter = safeDecodeComponent(match[3]).trim();
+            if (!isSafeSegment(rawChapter)) return null;
+            const chapterNum = /^\d+(?:\.\d+)?$/.test(rawChapter)
+                ? formatChapterNumber(Number(rawChapter))
+                : rawChapter;
+            return {
+                seriesId: baseSlug,
+                chapterId: baseSlug + "/chapter/" + chapterNum
+            };
+        }
+
+        return { seriesId: baseSlug };
     }
 };
 

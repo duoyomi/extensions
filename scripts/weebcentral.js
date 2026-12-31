@@ -621,5 +621,51 @@ var source = {
                 }
             };
         });
+    },
+
+    resolveURL: async function(url) {
+        const trimmed = String(url || "").trim().split(/[?#]/)[0];
+        if (!trimmed) return null;
+        const path = /^https?:\/\//i.test(trimmed)
+            ? (trimmed.replace(/^https?:\/\/[^/]+/i, "") || "/")
+            : (trimmed.charAt(0) === "/" ? trimmed : "/" + trimmed);
+
+        if (/^\/series\/[^/]+(?:\/|$)/i.test(path)) {
+            const seriesId = extractSeriesId(path);
+            return seriesId ? { seriesId: seriesId } : null;
+        }
+
+        if (!/^\/chapters\/[^/]+(?:\/|$)/i.test(path)) {
+            return null;
+        }
+        const chapterId = extractChapterId(path);
+        if (!chapterId) return null;
+
+        const response = await host.httpRequest({
+            url: BASE_URL + "/chapters/" + encodeURIComponent(chapterId),
+            method: "GET",
+            headers: {
+                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                "User-Agent": USER_AGENT,
+                "Referer": BASE_URL + "/"
+            }
+        });
+        if (response.status === 404) {
+            return null;
+        }
+        if (response.status < 200 || response.status >= 300) {
+            throw new Error("Weeb Central HTTP " + response.status + " for chapter " + chapterId);
+        }
+
+        const html = typeof response.body === "string" ? response.body : "";
+        const anchors = host.select(html, "a[href*='/series/']");
+        for (let i = 0; i < anchors.length; i++) {
+            const href = anchors[i].attrs && anchors[i].attrs.href ? String(anchors[i].attrs.href) : "";
+            const seriesId = extractSeriesId(href);
+            if (seriesId) {
+                return { seriesId: seriesId, chapterId: chapterId };
+            }
+        }
+        return null;
     }
 };
