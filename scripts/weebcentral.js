@@ -67,6 +67,13 @@ function extractPathId(raw, marker) {
     const segment = value.split(/[/?#]/)[0];
     const cleaned = segment ? segment.trim() : "";
     if (!cleaned || cleaned === "." || cleaned === "..") return "";
+    if (/[/\\?#\s]/.test(cleaned) || /%(?:2e|2f|5c)/i.test(cleaned)) return "";
+    try {
+        const decoded = decodeURIComponent(cleaned);
+        if (!decoded || decoded === "." || decoded === ".." || /[/\\?#\s]/.test(decoded)) return "";
+    } catch (_) {
+        // Keep raw if malformed percent-encoding fails decoding
+    }
     return cleaned;
 }
 
@@ -626,9 +633,18 @@ var source = {
     resolveURL: async function(url) {
         const trimmed = String(url || "").trim().split(/[?#]/)[0];
         if (!trimmed) return null;
-        const path = /^https?:\/\//i.test(trimmed)
-            ? (trimmed.replace(/^https?:\/\/[^/]+/i, "") || "/")
-            : (trimmed.charAt(0) === "/" ? trimmed : "/" + trimmed);
+        const hostMatch = /^https?:\/\/([^/:?#]+)/i.exec(trimmed);
+        let path;
+        if (hostMatch) {
+            if (!/^(?:www\.)?weebcentral\.com$/i.test(hostMatch[1].toLowerCase())) {
+                return null;
+            }
+            path = trimmed.replace(/^https?:\/\/[^/]+/i, "") || "/";
+        } else if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) {
+            return null;
+        } else {
+            path = trimmed.charAt(0) === "/" ? trimmed : "/" + trimmed;
+        }
 
         if (/^\/series\/[^/]+(?:\/|$)/i.test(path)) {
             const seriesId = extractSeriesId(path);

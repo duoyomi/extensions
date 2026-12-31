@@ -689,9 +689,18 @@ var source = {
     resolveURL: function(url) {
         const cleaned = String(url || "").trim().split(/[?#]/)[0];
         if (!cleaned) return null;
-        const path = /^https?:\/\//i.test(cleaned)
-            ? (cleaned.replace(/^https?:\/\/[^/]+/i, "") || "/")
-            : (cleaned.charAt(0) === "/" ? cleaned : "/" + cleaned);
+        const hostMatch = /^https?:\/\/([^/:?#]+)/i.exec(cleaned);
+        let path;
+        if (hostMatch) {
+            if (!/^(?:www\.)?(?:asurascans\.com|asuracomic\.net)$/i.test(hostMatch[1].toLowerCase())) {
+                return null;
+            }
+            path = cleaned.replace(/^https?:\/\/[^/]+/i, "") || "/";
+        } else if (/^[a-z][a-z0-9+.-]*:/i.test(cleaned)) {
+            return null;
+        } else {
+            path = cleaned.charAt(0) === "/" ? cleaned : "/" + cleaned;
+        }
 
         const match = /^\/(series|comics|manga)\/([^/]+)(?:\/chapter\/([^/]+))?(?:\/|$)/i.exec(path);
         if (!match) return null;
@@ -707,10 +716,6 @@ var source = {
         }
         const baseSlug = stripRandomSuffix(slug) || slug;
         if (!isSafeSegment(baseSlug)) return null;
-
-        if (section === "comics") {
-            cachePublicSlug(baseSlug, rawSeries);
-        }
 
         if (match[3] !== undefined) {
             const rawChapter = safeDecodeComponent(match[3]).trim();

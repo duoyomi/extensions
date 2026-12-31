@@ -918,6 +918,15 @@ var source = {
         const raw = String(url || "").trim();
         if (!raw) return null;
 
+        const hostMatch = /^https?:\/\/([^/:?#]+)/i.exec(raw);
+        if (hostMatch) {
+            if (!/^(?:www\.)?mangaplus\.shueisha\.co\.jp$/i.test(hostMatch[1].toLowerCase())) {
+                return null;
+            }
+        } else if (/^[a-z][a-z0-9+.-]*:/i.test(raw)) {
+            return null;
+        }
+
         const hashIdx = raw.indexOf("#");
         const candidates = [];
         if (hashIdx !== -1) {
@@ -930,7 +939,7 @@ var source = {
         }
 
         for (let i = 0; i < candidates.length; i++) {
-            const titleMatch = /\/titles\/(\d+)(?:\/|$)/i.exec(candidates[i]);
+            const titleMatch = /^\/?titles\/(\d+)(?:\/|$)/i.exec(candidates[i]);
             if (titleMatch) {
                 return { seriesId: titleMatch[1] };
             }
@@ -938,7 +947,7 @@ var source = {
 
         let chapterId = "";
         for (let i = 0; i < candidates.length; i++) {
-            const viewerMatch = /\/viewer\/(\d+)(?:\/|$)/i.exec(candidates[i]);
+            const viewerMatch = /^\/?viewer\/(\d+)(?:\/|$)/i.exec(candidates[i]);
             if (viewerMatch) {
                 chapterId = viewerMatch[1];
                 break;

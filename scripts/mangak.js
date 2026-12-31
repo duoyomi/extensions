@@ -113,7 +113,7 @@ function normalizeTitleRef(rawId) {
     const segments = value.split("/").filter(Boolean);
     if (segments.length === 0) return { slug: "", apiId: "" };
 
-    if (segments[0] === "titles" && segments.length >= 2) {
+    if (segments[0].toLowerCase() === "titles" && segments.length >= 2) {
         const combined = segments[1];
         const dash = combined.indexOf("-");
         if (dash > 0 && dash < combined.length - 1) {
@@ -649,29 +649,52 @@ var source = {
     resolveURL: function(url) {
         const cleaned = String(url || "").trim().split("#")[0].split("?")[0];
         if (!cleaned) return null;
-        const path = /^https?:\/\//i.test(cleaned)
-            ? (cleaned.replace(/^https?:\/\/[^/]+/i, "") || "/")
-            : cleaned;
+        const hostMatch = /^https?:\/\/([^/:?#]+)/i.exec(cleaned);
+        let path;
+        if (hostMatch) {
+            if (!/^(?:www\.)?(?:mangak\.io|mangabuddy\.com)$/i.test(hostMatch[1].toLowerCase())) {
+                return null;
+            }
+            path = cleaned.replace(/^https?:\/\/[^/]+/i, "") || "/";
+        } else if (/^[a-z][a-z0-9+.-]*:/i.test(cleaned)) {
+            return null;
+        } else {
+            path = cleaned;
+        }
         const segments = path.split("/").filter(Boolean);
         if (segments.length === 0) return null;
 
         if (segments[0].toLowerCase() === "titles" && segments.length >= 2) {
-            const ref = normalizeTitleRef("/" + segments.slice(0, 2).join("/"));
-            if (!ref.slug) return null;
-            if (segments.length >= 3 && isSafeSegment(segments[2])) {
+            const combined = segments[1];
+            let seriesSlug = "";
+            const dash = combined.indexOf("-");
+            if (dash > 0 && dash < combined.length - 1) {
+                const maybeApiId = combined.slice(0, dash);
+                const maybeSlug = combined.slice(dash + 1);
+                if (API_ID_REGEX.test(maybeApiId) && isSafeSegment(maybeSlug)) {
+                    seriesSlug = maybeSlug;
+                }
+            }
+            if (!seriesSlug && isSafeSegment(combined)) {
+                seriesSlug = combined;
+            }
+            if (!seriesSlug) return null;
+            if (segments.length >= 3) {
+                if (!isSafeSegment(segments[2])) return null;
                 return {
-                    seriesId: ref.slug,
-                    chapterId: ref.slug + "/" + segments[2]
+                    seriesId: seriesSlug,
+                    chapterId: seriesSlug + "/" + segments[2]
                 };
             }
-            return { seriesId: ref.slug };
+            return { seriesId: seriesSlug };
         }
 
         const first = segments[0];
         if (RESERVED_ROOT_SEGMENTS[first.toLowerCase()] || !isSafeSegment(first)) {
             return null;
         }
-        if (segments.length >= 2 && isSafeSegment(segments[1])) {
+        if (segments.length >= 2) {
+            if (!isSafeSegment(segments[1])) return null;
             return {
                 seriesId: first,
                 chapterId: first + "/" + segments[1]

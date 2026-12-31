@@ -9,13 +9,17 @@ const CHAPTER_FEED_LIMIT = 100;
 const MAX_CHAPTER_PAGES = 5; // Up to 500 chapters per title
 const PREFERRED_LANGUAGE = "en";
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ALLOWED_HOST_REGEX = /^(?:www\.)?mangadex\.org$/i;
 
 function extractURLPath(rawURL) {
     const trimmed = String(rawURL || "").trim().split(/[?#]/)[0];
     if (!trimmed) return "";
-    if (/^https?:\/\//i.test(trimmed)) {
+    const hostMatch = /^https?:\/\/([^/:?#]+)/i.exec(trimmed);
+    if (hostMatch) {
+        if (!ALLOWED_HOST_REGEX.test(hostMatch[1].toLowerCase())) return "";
         return trimmed.replace(/^https?:\/\/[^/]+/i, "") || "/";
     }
+    if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) return "";
     return trimmed.charAt(0) === "/" ? trimmed : "/" + trimmed;
 }
 

@@ -83,7 +83,7 @@ function safeDecodeURIComponent(raw) {
 }
 
 function extractHost(url) {
-    const match = /^https?:\/\/([^/:?#]+)/i.exec(String(url || ""));
+    const match = /^https:\/\/([^/:?#]+)/i.exec(String(url || ""));
     return match ? match[1].toLowerCase() : "";
 }
 
@@ -739,7 +739,8 @@ var source = {
     resolveURL: function(url) {
         const raw = String(url || "").trim();
         if (!raw) return null;
-        const hostName = extractHost(raw);
+        const hostMatch = /^https?:\/\/([^/:?#]+)/i.exec(raw);
+        const hostName = hostMatch ? hostMatch[1].toLowerCase() : "";
         if (!hostName || !ALLOWED_WEBTOON_HOST_REGEX.test(hostName)) {
             return null;
         }
@@ -753,7 +754,11 @@ var source = {
         const segments = pathOnly.split("/").filter(Boolean);
         if (segments.length < 3) return null;
         for (let i = 0; i < segments.length; i++) {
-            if (!segments[i] || segments[i] === "." || segments[i] === "..") return null;
+            const seg = segments[i];
+            if (!seg || seg === "." || seg === "..") return null;
+            if (/[/\\?#\s]/.test(seg) || /%(?:2e|2f|5c)/i.test(seg)) return null;
+            const decoded = safeDecodeURIComponent(seg);
+            if (!decoded || decoded === "." || decoded === ".." || /[/\\?#\s]/.test(decoded)) return null;
         }
 
         const last = segments[segments.length - 1].toLowerCase();
